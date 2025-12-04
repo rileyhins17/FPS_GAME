@@ -1,0 +1,178 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// 3.1 User
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  workoutSessions   WorkoutSession[]
+  exerciseTemplates ExerciseTemplate[]
+  accounts          Account[]
+  courses           Course[]
+  habits            Habit[]
+  persons           Person[]
+  projectIdeas      ProjectIdea[]
+}
+
+// 3.2 Workout / Fitness
+model WorkoutSession {
+  id           String        @id @default(cuid())
+  userId       String
+  date         DateTime
+  bodyweightKg Float?
+  notes        String?
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sets         ExerciseSet[]
+}
+
+model ExerciseTemplate {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  muscleGroup String // ENUM: CHEST, BACK, SHOULDERS, ARMS, LEGS, OTHER
+  isBodyweight Boolean @default(false)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sets        ExerciseSet[]
+}
+
+model ExerciseSet {
+  id                 String           @id @default(cuid())
+  workoutSessionId   String
+  exerciseTemplateId String
+  setNumber          Int
+  weightKg           Float
+  reps               Int
+  rpe                Float?
+  isPR               Boolean          @default(false)
+
+  workoutSession   WorkoutSession   @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)
+  exerciseTemplate ExerciseTemplate @relation(fields: [exerciseTemplateId], references: [id], onDelete: Cascade)
+}
+
+// 3.3 Finance / Investing
+model Account {
+  id       String    @id @default(cuid())
+  userId   String
+  name     String
+  currency String    @default("CAD") // CAD, USD
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  holdings Holding[]
+}
+
+model Holding {
+  id             String          @id @default(cuid())
+  accountId      String
+  ticker         String
+  name           String
+  shares         Float
+  avgCost        Float
+  sector         String // e.g., "Semiconductors", "Index ETF"
+  account        Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  priceSnapshots PriceSnapshot[]
+}
+
+model PriceSnapshot {
+  id        String   @id @default(cuid())
+  holdingId String
+  date      DateTime
+  price     Float
+  source    String   @default("manual")
+  holding   Holding  @relation(fields: [holdingId], references: [id], onDelete: Cascade)
+}
+
+// 3.4 Study / Tasks
+model Course {
+  id          String       @id @default(cuid())
+  userId      String
+  name        String
+  code        String
+  semester    String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments Assignment[]
+}
+
+model Assignment {
+  id               String   @id @default(cuid())
+  courseId         String
+  title            String
+  description      String?
+  dueDate          DateTime
+  weightPercentage Float
+  status           String   @default("TODO") // TODO, IN_PROGRESS, DONE
+  course           Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}
+
+// 3.5 Habits & Routines
+model Habit {
+  id            String         @id @default(cuid())
+  userId        String
+  name          String
+  description   String?
+  frequency     String         @default("DAILY") // DAILY, WEEKLY, CUSTOM
+  targetPerWeek Int?
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkins      HabitCheckin[]
+}
+
+model HabitCheckin {
+  id      String   @id @default(cuid())
+  habitId String
+  date    DateTime
+  value   Float    @default(1) // 1 for done, 0 for not (or numeric)
+  habit   Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+}
+
+// 3.6 Relationship & Social Log
+model Person {
+  id              String           @id @default(cuid())
+  userId          String
+  name            String
+  relation        String // girlfriend, friend, family
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interactionLogs InteractionLog[]
+}
+
+model InteractionLog {
+  id       String   @id @default(cuid())
+  personId String
+  date     DateTime
+  type     String // DATE, CALL, TEXT, EVENT
+  summary  String?
+  rating   Int? // 1-10
+  location String?
+  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+}
+
+// 3.7 Automation / Project Ideas
+model ProjectIdea {
+  id          String        @id @default(cuid())
+  userId      String
+  title       String
+  description String?
+  status      String        @default("IDEA") // IDEA, PLANNING, IN_PROGRESS, DONE
+  tags        String? // Comma separated tags
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks       ProjectTask[]
+}
+
+model ProjectTask {
+  id            String      @id @default(cuid())
+  projectIdeaId String
+  title         String
+  status        String      @default("TODO")
+  order         Int         @default(0)
+  projectIdea   ProjectIdea @relation(fields: [projectIdeaId], references: [id], onDelete: Cascade)
+}
